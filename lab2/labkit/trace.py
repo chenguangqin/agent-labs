@@ -74,9 +74,13 @@ class Tracer(HookProvider):
         usage = _state.get("last_usage") or {}
         context = usage.get("input", 0) + usage.get("cache_read", 0) + usage.get("cache_write", 0)
         stop = getattr(e.stop_response, "stop_reason", None)
+        message = getattr(e.stop_response, "message", None) or {}
+        content = message.get("content", []) if isinstance(message, dict) else []
+        said = "\n".join(b["text"] for b in content if isinstance(b, dict) and b.get("text"))
+        wants = [b["toolUse"].get("name") for b in content if isinstance(b, dict) and "toolUse" in b]
         _write({"event": "model_call", "agent": self.label, "context_tokens": context,
-                "output_tokens": usage.get("output"), "stop_reason": stop,
-                "error": repr(e.exception) if e.exception else None})
+                "input_tokens": usage.get("input"), "output_tokens": usage.get("output"), "stop_reason": stop,
+                "text": said[:2000], "tool_uses": wants, "error": repr(e.exception) if e.exception else None})
         if _state["echo"]:
             print(f"  · model: context {context} tokens, stop={stop}")
 

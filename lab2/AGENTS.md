@@ -22,3 +22,6 @@
 - 自定义事件用 `from labkit import trace; trace.event("名字", **字段)` 记录，会显示在 chat 中并写入 `reports/trace.jsonl`
 - 代码执行必须在 Docker 沙箱中进行；Docker 不可用时必须拒绝执行，不能在本机直接运行模型生成的代码
 - 测试：`uv run pytest -q`
+- 分析一次运行：`uv run python -m labkit.report trace`（终端摘要 + HTML），原始事件在 `reports/trace-*.jsonl`；所有运行的分数在 `reports/runs.jsonl`
+- 探查环境数据：`uv run python -m labkit.explore tools|call|schema|dump ...`，说明见 `docs/env.md`
+- 计分规则在 `labkit/score.py`；改动后至少用 3 个 seed 验证（`--task --seeds 0,1,2 --label ...`），不要针对某个 seed 的具体数据写死规则
