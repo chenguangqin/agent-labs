@@ -76,4 +76,11 @@ uv run python -m labkit.explore --seed 3 dump orders_list_v2 date=2026-11-03 --o
 | `uv run python -m labkit.report trace A.jsonl B.jsonl` | 两次运行对比 |
 | `uv run python -m labkit.report board` | 分数看板：每个版本的分数分布、token、各检查项通过率 |
 
-计分公式见 `labkit/score.py`（公开、可读）。每次 `--task` 会往 `reports/runs.jsonl` 追加一行，包含分数、各检查项、token、工具调用次数和 trace 文件路径。HTML 报告写在 `reports/` 下，在 code-server 里右键 → Download 或用浏览器预览打开。
+计分公式见 `labkit/score.py`（公开、可读）。每次 `--task` 会往 `reports/runs.jsonl` 追加一行，包含分数、各检查项、token、工具调用次数和 trace 文件路径。HTML 报告写在 `reports/` 下。在 code-server 的编辑器里打开 HTML 只能看到源码，要在浏览器里看：
+
+```bash
+uv run python -m labkit.report board --serve     # 生成看板并启动本机服务，终端里会打印可点击的链接
+uv run python -m labkit.report serve             # 只启动服务，列出 reports/ 下所有页面
+```
+
+服务只监听 127.0.0.1，经 code-server 的端口代理（`/proxy/8765/`）访问，需要你已登录 code-server。也可以在底部 PORTS 面板里找到 8765 端口点开。开着服务的同时可以在另一个终端继续跑实验，重新生成报告后刷新页面即可。

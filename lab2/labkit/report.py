@@ -4,8 +4,10 @@
     uv run python -m labkit.report trace A.jsonl B.jsonl # two runs side by side
     uv run python -m labkit.report board                 # every --task run in reports/runs.jsonl
     uv run python -m labkit.report board --last 6        # only the 6 most recent labels
+    uv run python -m labkit.report board --serve         # also serve reports/ to open it in the browser
+    uv run python -m labkit.report serve                 # just serve reports/ (lists every HTML)
 
-HTML goes to reports/*.html (open it in the browser; in code-server: right-click → Open Preview / Download).
+HTML goes to reports/*.html. In code-server, add --serve and open the printed /proxy/<port>/ link.
 The terminal summary is plain text, so a coding agent can read it too.
 """
 
@@ -311,6 +313,38 @@ def report_board(last: int | None) -> Path:
     return out
 
 
+def serve(page: Path | None, port: int) -> None:
+    """Serve reports/ on 127.0.0.1 only. In code-server, open it through the built-in (authenticated) port proxy."""
+    import functools
+    import os
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+    class Quiet(SimpleHTTPRequestHandler):
+        def log_message(self, *_: Any) -> None:
+            pass
+
+    handler = functools.partial(Quiet, directory=str(REPORTS.resolve()))
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    except OSError:
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)  # port taken: pick a free one
+    actual = server.server_address[1]
+    name = page.name if page else ""
+    proxy = os.environ.get("VSCODE_PROXY_URI", "")
+    if proxy:
+        url = proxy.replace("{{port}}", str(actual)).rstrip("/") + "/" + name
+        print(f"\n打开 → {url}\n（code-server 端口代理，需要已登录 code-server；也可以在 PORTS 面板里点开端口 {actual}）")
+    else:
+        print(f"\n打开 → http://127.0.0.1:{actual}/{name}\n（code-server 里：PORTS 面板 → 端口 {actual} → 在浏览器中打开）")
+    print("Ctrl+C 停止。重新生成报告后刷新页面即可。", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print()
+    finally:
+        server.server_close()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m labkit.report")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -318,14 +352,21 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("paths", nargs="*", type=Path)
     b = sub.add_parser("board", help="score board over reports/runs.jsonl")
     b.add_argument("--last", type=int)
+    sub.add_parser("serve", help="serve reports/ to view the HTML in a browser")
+    for p in (t, b, sub.choices["serve"]):
+        p.add_argument("--serve", action="store_true", help="after writing, serve reports/ on 127.0.0.1 to view it")
+        p.add_argument("--port", type=int, default=8765)
     ns = parser.parse_args(argv)
+    page = None
     if ns.cmd == "trace":
         paths = ns.paths or sorted(REPORTS.glob("trace-*.jsonl"), key=lambda p: p.stat().st_mtime)[-1:]
         if not paths:
             raise SystemExit("no trace in reports/; run `uv run python agent.py --task` first")
-        report_trace(paths[:2])
-    else:
-        report_board(ns.last)
+        page = report_trace(paths[:2])
+    elif ns.cmd == "board":
+        page = report_board(ns.last)
+    if ns.serve or ns.cmd == "serve":
+        serve(page, ns.port)
     return 0
 
 

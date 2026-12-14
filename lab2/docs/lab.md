@@ -14,7 +14,7 @@
 uv sync
 uv run python -m labkit.explore tools                           # 模型能看到的 17 个工具
 uv run python agent.py --task --seeds 0,1,2 --label baseline    # 跑 3 个 seed 的 baseline（约 3 分钟）
-uv run python -m labkit.report board                            # 看板
+uv run python -m labkit.report board --serve                    # 看板，点终端里的链接在浏览器打开
 ```
 
 在对话模式里，`/task` 发送任务，`/tools` 查看模型能看到的工具，`/stats`、`/state` 随时查看（`/state` 也会显示当前分数），`/reset` 重新开始。
