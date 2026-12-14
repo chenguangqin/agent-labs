@@ -23,6 +23,12 @@ dev = [
 [tool.uv]
 package = false
 find-links = ["vendor"]
+# one compiled wheel per platform in vendor/; uv lock fails if one is missing
+required-environments = [
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'linux' and platform_machine == 'aarch64'",
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
