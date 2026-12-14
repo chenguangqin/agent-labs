@@ -92,11 +92,21 @@ class Tracer(HookProvider):
             _state["totals"]["tool_errors"] += status == "error"
         _write({"event": "tool_call", "agent": self.label, "name": e.tool_use.get("name"),
                 "input": e.tool_use.get("input"), "status": status, "result_chars": len(text),
-                "result": text[:1500]})
+                "result": _clip(text)})
         if _state["echo"]:
             mark = {"success": "✓", "error": "✗", "retried": "↻"}.get(status, "?")
             print(f"  {mark} {e.tool_use.get('name')}({_short(e.tool_use.get('input'), 100)}) "
                   f"→ {len(text)} chars")
+
+
+HEAD, TAIL = 1000, 600  # keep both ends: paging fields (next_page_token, total_count) sit at the end
+
+
+def _clip(text: str) -> str:
+    """Start and end of a long tool result, with the cut marked, so the trace stays small but complete enough."""
+    if len(text) <= HEAD + TAIL:
+        return text
+    return f"{text[:HEAD]}\n… [省略中间 {len(text) - HEAD - TAIL} 字符] …\n{text[-TAIL:]}"
 
 
 def _result_text(result: Any) -> str:

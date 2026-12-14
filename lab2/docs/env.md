@@ -76,6 +76,8 @@ uv run python -m labkit.explore --seed 3 dump orders_list_v2 date=2026-11-03 --o
 | `uv run python -m labkit.report trace A.jsonl B.jsonl` | 两次运行对比 |
 | `uv run python -m labkit.report board` | 分数看板：每个版本的分数分布、token、各检查项通过率 |
 
+trace 里每个工具结果只保留开头 1000 字符和结尾 600 字符（中间标出省略了多少），分页字段 `next_page_token`、`total_count` 在结尾，能看到；要看完整结果，用 `labkit.explore call` 以同样的参数再调一次。
+
 计分公式见 `labkit/score.py`（公开、可读）。每次 `--task` 会往 `reports/runs.jsonl` 追加一行，包含分数、各检查项、token、工具调用次数和 trace 文件路径。HTML 报告写在 `reports/` 下。在 code-server 的编辑器里打开 HTML 只能看到源码，要在浏览器里看：
 
 ```bash
