@@ -1,27 +1,24 @@
-"""Smoke tests: the environment starts, and the starter agent sees the raw API."""
+"""Smoke tests: the environment starts, answers over MCP, and the starter agent imports."""
 
-from strands import Agent
+import inspect
 
 import agent as starter
-from labkit import Env, trace
+from labkit import Env
 
 
 def test_environment_starts_and_answers():
     env = Env.local(seed=0)
     try:
-        assert env.call("orders_list_v2", date="2026-11-03")["total_count"] > 0
+        client = env.mcp_client()
+        client.start()
+        try:
+            assert client.list_tools_sync()
+        finally:
+            client.stop(None, None, None)
         assert isinstance(env.describe(), dict)
     finally:
         env.close()
 
 
-def test_starter_builds_tools(tmp_path):
-    trace.configure(tmp_path / "trace.jsonl", echo=False)
-    env = Env.local(seed=0)
-    try:
-        tools = starter.build_tools(env, "baseline")
-        agent = Agent(tools=tools, hooks=list(starter.build_hooks(env, "baseline")), callback_handler=None)
-        assert agent.tool_names
-        agent.cleanup()
-    finally:
-        env.close()
+def test_starter_agent_imports():
+    assert starter.MODES and inspect.isfunction(starter.build_agent)

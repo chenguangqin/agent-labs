@@ -1,0 +1,3 @@
+# 提交给讲师评测的设置。lab 结束前改成你要评测的模式（MODES 里的一个），然后：
+#   git add -A && git commit -m "lab3 提交" && git tag -f lab3-submit && git push -f origin lab3-submit
+mode = "baseline"
