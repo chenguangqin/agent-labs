@@ -15,6 +15,8 @@
 - 商店环境（`labworld`）以编译后的 wheel 安装，运行在独立进程中。**不要导入、反编译、反汇编或在 site-packages 里探查它**，也不要读取它的进程内存或网络流量之外的任何内部状态
 - 了解环境只能通过三条路：MCP 工具（`env.call()` / Agent 的工具调用）、`docs/`、运行后的 trace 和 `/state` 结果
 - 需要不同的数据时，用 `--seed N` 换一个世界，不要去找生成逻辑
+- `env.describe()` 和 `/state` 只用于运行结束后查看结果，**不要在 Agent 的工具或 hook 里调用**；讲师评测时它们不可用，用了会被标记
+- 提交方式和隐藏题规则见 `docs/lab.md` 最后一节
 
 ## 约定
 - 运行：`uv run python agent.py`（对话）、`uv run python agent.py --task`（跑一次任务并打印商店最终状态）

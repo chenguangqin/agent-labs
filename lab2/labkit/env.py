@@ -20,12 +20,13 @@ from typing import Any
 
 class Env:
     def __init__(self, url: str, headers: dict[str, str], instruction: str, process: Any = None,
-                 state_url: str = "") -> None:
+                 state_url: str = "", state_headers: dict[str, str] | None = None) -> None:
         self.url = url
         self.headers = headers
         self.instruction = instruction
         self._process = process
         self._state_url = state_url
+        self._state_headers = state_headers or headers
         self._client: Any = None
 
     # ---- construction ------------------------------------------------------------
@@ -41,7 +42,8 @@ class Env:
             process.kill()
             raise RuntimeError("the store environment failed to start")
         info = json.loads(line)
-        return cls(info["url"], info["headers"], info["instruction"], process, info["state_url"])
+        return cls(info["url"], info["headers"], info["instruction"], process, info["state_url"],
+                   info.get("state_headers"))
 
     @classmethod
     def from_protocol(cls, instruction: str) -> "Env":
@@ -84,7 +86,7 @@ class Env:
         """Final state of the local store: what was refunded and notified (not available in the Arena)."""
         if not self._state_url:
             return None
-        request = urllib.request.Request(self._state_url, headers=dict(self.headers))
+        request = urllib.request.Request(self._state_url, headers=dict(self._state_headers))
         with urllib.request.urlopen(request, timeout=10) as response:  # loopback only
             return json.loads(response.read())
 

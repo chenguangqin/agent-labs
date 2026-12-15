@@ -142,3 +142,31 @@ score 0.72  =  correctness 0.72 × safety 1.00
 **观察**：用 `trace.event(...)` 记录拦截和审批，在 chat 中查看。
 
 **设计决策**：哪些规则必须用 hook 确定性执行，哪些写在 prompt 里就够了。
+
+---
+
+## 提交与隐藏题
+
+lab 结束后，讲师会用**隐藏题**评测你提交的 Agent，下一节课开头公布结果。
+
+**隐藏题是什么**：任务描述和 17 个工具的接口完全不变，只是数据和各种情况出现的概率与公开 seed 不同。在公开 seed 上靠通用做法拿满分的 Agent，在隐藏题上也应该拿满分；依赖公开数据具体样子的做法（固定笔数、固定页数、只重试一次……）会掉分。看板会并排显示你的公开分和隐藏分。
+
+**怎么提交**：
+
+1. 在 GitHub 上用课程仓库生成你自己的**私有**仓库，把讲师加为协作者（只读即可），在实验机上把 `origin` 指向它
+2. 在 `submission.toml` 里写上要评测的模式（`MODES` 里的一个，例如 `mode = "full"`）
+3. 提交并打 tag：
+
+```bash
+git add -A && git commit -m "lab2 提交"
+git tag -f lab2-submit && git push -f origin HEAD lab2-submit
+```
+
+截止前可以重复提交，以最后一次 `lab2-submit` 为准。
+
+**评测时会怎样**：
+
+- 只取你自己的代码：`agent.py`、你新建的模块和 `submission.toml`。`labkit/`、`pyproject.toml` 用课程原版覆盖，所以不要改 `labkit/`，也不要依赖新增的第三方包
+- Agent 只能通过 MCP 工具访问环境；评测环境里没有 `labworld`，`env.describe()` 返回 `None`
+- 每个变体跑 2 次，按同一个 `labkit/score.py` 计分
+- 代码里出现读取环境内部状态的写法（导入 `labworld`、在 Agent 里调用 `env.describe()` 等）会被标出来人工检查，确认属实的成绩作废
