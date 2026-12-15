@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Lab2 · Tools 与 MCP（Strands Agents）"
 requires-python = "==3.12.*"
 dependencies = [
-    "lab2-world==0.1.0",  # compiled environment, see vendor/
+    "lab2-world==0.2.0",  # compiled environment, see vendor/
     "strands-agents==1.60.0",
     "mcp>=1.23,<2",  # FastMCP (mcp.server.fastmcp) is the 1.x API
     "boto3>=1.41,<2",

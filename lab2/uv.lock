@@ -307,7 +307,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "boto3", specifier = ">=1.41,<2" },
-    { name = "lab2-world", specifier = "==0.1.0" },
+    { name = "lab2-world", specifier = "==0.2.0" },
     { name = "mcp", specifier = ">=1.23,<2" },
     { name = "starlette", specifier = ">=0.40" },
     { name = "strands-agents", specifier = "==1.60.0" },
@@ -324,7 +324,7 @@ dev = [
 
 [[package]]
 name = "lab2-world"
-version = "0.1.0"
+version = "0.2.0"
 source = { registry = "vendor" }
 dependencies = [
     { name = "mcp" },
@@ -332,9 +332,9 @@ dependencies = [
     { name = "uvicorn" },
 ]
 wheels = [
-    { path = "lab2_world-0.1.0-cp312-cp312-macosx_11_0_arm64.whl" },
-    { path = "lab2_world-0.1.0-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl" },
-    { path = "lab2_world-0.1.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl" },
+    { path = "lab2_world-0.2.0-cp312-cp312-macosx_11_0_arm64.whl" },
+    { path = "lab2_world-0.2.0-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl" },
+    { path = "lab2_world-0.2.0-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl" },
 ]
 
 [[package]]
