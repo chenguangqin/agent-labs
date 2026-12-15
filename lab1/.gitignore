@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+reports/
+run/
+.env
+.sessions/
+.memory/
+.tasks/
+.workflows/
+mcp.json
+workspace/

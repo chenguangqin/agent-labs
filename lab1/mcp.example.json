@@ -1,0 +1,5 @@
+{
+  "servers": {
+    "notes": {"command": ["uv", "run", "python", "-m", "kit.demo_mcp"]}
+  }
+}

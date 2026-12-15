@@ -1,0 +1,29 @@
+[project]
+name = "lab1-cli-agent"
+version = "0.1.0"
+description = "Lab1 · 从零实现 CLI Agent（Bedrock Converse API）"
+requires-python = ">=3.12"
+dependencies = [
+    "boto3>=1.41,<2",
+    "mcp>=1.23,<2",  # demo MCP server (kit/demo_mcp.py); clients may use it or speak JSON-RPC directly
+    "uvicorn>=0.30",
+    "starlette>=0.40",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4,<9",
+    "ruff>=0.15,<0.16",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["bedrock: calls the real Bedrock API (skipped unless LAB1_BEDROCK=1)"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
