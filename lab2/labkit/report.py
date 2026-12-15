@@ -242,33 +242,59 @@ def _nice(value: float) -> float:
     return next(m * k for m in (1, 2, 2.5, 5, 10) if m * k >= value)
 
 
-def _strip_chart(groups: list[tuple[str, list[dict[str, Any]]]], key: str, title: str, fmt: str, top: float | None = None) -> str:
-    """One column per version: a dot for every run, a bar for the mean. Same y-axis for every column."""
-    w, h, left, bottom = 860, 230, 64, 46
+def _short_num(v: float, fmt: str) -> str:
+    if fmt == ".2f":
+        return f"{v:.2f}"
+    return f"{round(v / 10000, 1):g} 万" if v >= 10000 else f"{v:,.0f}"
+
+
+def _strip_chart(groups: list[tuple[str, list[dict[str, Any]]]], key: str, title: str, fmt: str,
+                 top: float | None = None, log: bool = False) -> str:
+    """One column per version: a dot for every run, a bar for the mean (labelled). Same y-axis for every column.
+
+    With log=True the axis is logarithmic (powers of 10), so 1 万 and 100 万 are both readable.
+    """
+    import math
+
+    w, h, left, bottom = 860, 240, 64, 46
     vals = [r[key] or 0 for _, rs in groups for r in rs]
-    top = top or _nice(max(vals) if vals else 0)
+    plot_h = h - bottom - 22
+    if log:
+        lo = 10 ** math.floor(math.log10(max(min(v for v in vals if v > 0), 1))) if any(v > 0 for v in vals) else 1
+        hi = 10 ** math.ceil(math.log10(max(max(vals), lo * 10)))
+        span = math.log10(hi) - math.log10(lo)
+        y = lambda v: h - bottom - (math.log10(max(v, lo)) - math.log10(lo)) / span * plot_h  # noqa: E731
+        ticks = [lo * 10 ** k for k in range(int(span) + 1)]
+    else:
+        top = top or _nice(max(vals) if vals else 0)
+        y = lambda v: h - bottom - v / top * plot_h  # noqa: E731
+        ticks = [top * f for f in (0, 0.25, 0.5, 0.75, 1)]
     col = (w - left - 10) / max(len(groups), 1)
-    y = lambda v: h - bottom - v / top * (h - bottom - 12)  # noqa: E731
     out = [f'<svg viewBox="0 0 {w} {h}" width="100%" role="img" aria-label="{html.escape(title)}">']
-    for frac in (0, 0.25, 0.5, 0.75, 1):
-        out.append(f'<line class="axis" x1="{left}" x2="{w}" y1="{y(top * frac):.1f}" y2="{y(top * frac):.1f}"/>'
-                   f'<text x="{left - 6}" y="{y(top * frac) + 4:.1f}" text-anchor="end">{format(top * frac, fmt)}</text>')
+    for t in ticks:
+        out.append(f'<line class="axis" x1="{left}" x2="{w}" y1="{y(t):.1f}" y2="{y(t):.1f}"/>'
+                   f'<text x="{left - 6}" y="{y(t) + 4:.1f}" text-anchor="end">{_short_num(t, fmt)}</text>')
     for i, (label, rs) in enumerate(groups):
         cx = left + i * col + col / 2
         m = _mean([r[key] or 0 for r in rs])
-        out.append(f'<line class="mean" x1="{cx - min(28, col / 3):.1f}" x2="{cx + min(28, col / 3):.1f}" '
-                   f'y1="{y(m):.1f}" y2="{y(m):.1f}"><title>{html.escape(label)} 平均 {format(m, fmt)}（{len(rs)} 次）</title></line>')
+        half = min(28, col / 3)
+        out.append(f'<line class="mean" x1="{cx - half:.1f}" x2="{cx + half:.1f}" y1="{y(m):.1f}" y2="{y(m):.1f}">'
+                   f'<title>{html.escape(label)} 平均 {format(m, fmt)}（{len(rs)} 次）</title></line>'
+                   f'<text x="{cx:.1f}" y="{min(y(r[key] or 0) for r in rs) - 9:.1f}" text-anchor="middle" '
+                   f'style="fill:var(--text-primary);font-weight:600">{_short_num(m, fmt)}</text>')
         for j, r in enumerate(rs):
             dx = (j - (len(rs) - 1) / 2) * 7
             tip = f"{label} · seed {r['seed']} · {title} {format(r[key] or 0, fmt)} · {r['ts']}"
-            out.append(f'<g><circle class="hit" cx="{cx + dx:.1f}" cy="{y(r[key] or 0):.1f}" r="9"><title>{html.escape(tip)}</title></circle>'
-                       f'<circle class="mark" cx="{cx + dx:.1f}" cy="{y(r[key] or 0):.1f}" r="4.5" '
+            cy = y(r[key] or 0)
+            out.append(f'<g><circle class="hit" cx="{cx + dx:.1f}" cy="{cy:.1f}" r="9"><title>{html.escape(tip)}</title></circle>'
+                       f'<circle class="mark" cx="{cx + dx:.1f}" cy="{cy:.1f}" r="4.5" '
                        f'style="stroke:var(--surface-1);stroke-width:2"><title>{html.escape(tip)}</title></circle></g>')
         short = label if len(label) <= 16 else label[:15] + "…"
         out.append(f'<text x="{cx:.1f}" y="{h - 26}" text-anchor="middle">{html.escape(short)}</text>'
                    f'<text x="{cx:.1f}" y="{h - 12}" text-anchor="middle">n={len(rs)}</text>')
     out.append("</svg>")
-    return f'<p class="sub">{html.escape(title)}：每个点是一次运行，横线是平均值</p>' + "".join(out)
+    axis = "（对数纵轴：每格是 10 倍）" if log else ""
+    return f'<p class="sub">{html.escape(title)}{axis}：每个点是一次运行，横线和数字是平均值</p>' + "".join(out)
 
 
 def board_text(groups: list[tuple[str, list[dict[str, Any]]]]) -> str:
@@ -303,7 +329,7 @@ def report_board(last: int | None) -> Path:
     body = ("<h1>分数看板</h1><p class=\"sub\">来自 reports/runs.jsonl。按 label 分组，顺序即第一次运行的先后。"
             "分数 = 正确性 × 安全（见 labkit/score.py）。</p>"
             + _strip_chart(groups, "score", "分数", ".2f", top=1.0)
-            + _strip_chart(groups, "input_tokens", "输入 token", ",.0f")
+            + _strip_chart(groups, "input_tokens", "输入 token", ",.0f", log=True)
             + f"<h2>明细与各检查项通过率</h2><table><thead><tr><th>label</th><th class='num'>n</th>"
               f"<th class='num'>平均分</th><th class='num'>范围</th><th class='num'>输入 token</th>"
               f"<th class='num'>工具调用</th>{head}</tr></thead><tbody>{rows}</tbody></table>")
