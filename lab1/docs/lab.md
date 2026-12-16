@@ -73,5 +73,3 @@ coding agent 写的代码你要能讲清楚。讲师会随机挑一处问「为�
 git add -A && git commit -m "lab1 阶段 N"
 git tag -f lab1-submit && git push -f origin HEAD lab1-submit
 ```
-
-讲师会用另一组测试评测（接口相同，场景不同），所以不要针对公开测试的具体数据写死逻辑。
