@@ -94,6 +94,9 @@ MCP 工具在 Agent 里叫 `mcp__<服务器>__<工具>`：`[A-Za-z0-9_-]` 以外
 
 - **MCP 客户端**：直接写 JSON-RPC（stdio 不到 100 行，能看清协议每一步）；或者用 `mcp` 包的 `ClientSession`
   （它是 async 的，要在后台线程跑一个事件循环，再把调用同步地交过去）
+- **自己的 MCP server**：除了 `kit.demo_mcp`，可以用 FastMCP（`from mcp.server.fastmcp import FastMCP`，`mcp` 包自带）
+  写一个，用来测试客户端的边界情况（报错的工具、返回图片的工具、很慢的工具），写法参考 `kit/demo_mcp.py`。
+  放在 `agent/` 或 `tests/` 下，在 `mcp.json` 里配置后接入
 - **stdio 读回复**：同步地逐行读到 `id` 匹配为止（简单，但服务器卡住就一直等）；或后台线程读、主线程带超时等
 - **并发调用同一个 stdio 连接**：加锁串行；或按 `id` 分发回复
 - **子 Agent 用哪个模型**：和父 Agent 同一个，还是更便宜的？在 trace 里比较两种的 token

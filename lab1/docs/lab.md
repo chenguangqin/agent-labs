@@ -1,13 +1,16 @@
 # Lab1 · 从零实现一个 CLI Agent
 
-不用任何 Agent SDK，只用 Bedrock Converse API，自己写一个能在终端里干活的 Agent，分 5 个阶段逐步加能力。
+不用 Agent 框架，基于 Bedrock Converse API，自己写一个能在终端里干活的 Agent，分 5 个阶段逐步加能力。
 后面的 lab2–lab5 会用 Strands Agents SDK 做更复杂的任务。做完 lab1，你会知道 SDK 在背后替你做了什么，
 以及每个机制为什么要那样设计。
 
 ## 规则
 
-- 只用 `boto3`（通过 `kit.model`）和 Python 标准库；阶段 2 可以用 `mcp` 包。**不要用** Strands、LangChain、
-  Anthropic SDK 等任何 Agent 框架
+- **每个阶段要求的机制自己实现**（循环、工具调度、hook、会话、压缩……），这是本实验要练的部分
+- **机制之外的配套部分可以用第三方库**：例如用 FastMCP 写一个自己的 MCP server 来测试客户端，用 `jsonschema`
+  校验参数，用 `rank_bm25` 做检索。用 `uv add` 添加，并在 `notes.md` 里说明为什么用它
+- **不要用**替你写好循环和机制的 Agent 框架（Strands、LangChain、LangGraph 等），也不要绕过 `kit.model`
+  直接用模型 SDK（Anthropic SDK、LiteLLM 等）：trace、token 统计和测试用的假模型都依赖 `kit.model`
 - `kit/` 和 `tests/` 是提供的，不要修改。你的代码写在 `agent/` 和 `main.py`
 - `agent/` 里每个类和函数的**签名已经定好**（测试依赖它们），实现方式自选。spec 里给了从简单到复杂的几种做法
 - 可以让 coding agent 帮你写，但每个阶段结束时，`docs/notes.md` 里的设计记录必须是你自己的判断（见下文）
