@@ -8,11 +8,11 @@
 - `docs/record.md`（对照记录）
 
 ## 不要修改
-- `labkit/`：实验基础设施（环境、chat CLI、trace、Arena 入口）
+- `labkit/`：实验基础设施（环境、chat CLI、trace、计分、探查和报告命令、Arena 入口）
 - `agent_eval_entry.py`、`agent.toml`
 
 ## 环境是黑盒
-- 商店环境（`labworld`）以编译后的 wheel 安装，运行在独立进程中。**不要导入、反编译、反汇编或在 site-packages 里探查它**，也不要读取它的进程内存或网络流量之外的任何内部状态
+- 实验环境（`labworld`）以编译后的 wheel 安装，运行在独立进程中。**不要导入、反编译、反汇编或在 site-packages 里探查它**，也不要读取它的进程内存或网络流量之外的任何内部状态
 - 了解环境只能通过三条路：MCP 工具（`env.call()` / Agent 的工具调用）、`docs/`、运行后的 trace 和 `/state` 结果
 - 需要不同的数据时，用 `--seed N` 换一个世界，不要去找生成逻辑
 - `env.describe()` 和 `/state` 只用于运行结束后查看结果，**不要在 Agent 的工具或 hook 里调用**；讲师评测时它们不可用，用了会被标记
@@ -25,3 +25,6 @@
 - 上一次模型调用的实际 token：`labkit.trace.last_usage()`；自定义事件：`labkit.trace.event("名字", **字段)`
 - 压缩时不能拆开 toolUse 与对应的 toolResult，消息角色要保持 user / assistant 交替
 - 测试：`uv run pytest -q`
+- 分析一次运行：`uv run python -m labkit.report trace`（终端摘要 + HTML，含每次模型调用的上下文大小），原始事件在 `reports/trace-*.jsonl`；所有 `--task` 运行的分数在 `reports/runs.jsonl`
+- 探查环境数据：`uv run python -m labkit.explore tools|call|schema|dump ...`（不经过模型，不花 token）
+- 计分规则在 `labkit/score.py`；改动后至少用 3 个 seed 验证（`--task --seeds 0,1,2 --label ...`），不要针对某个 seed 的具体数据写死规则

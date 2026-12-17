@@ -16,12 +16,20 @@
 
 ```bash
 uv sync
-uv run python agent.py --task      # 跑一次 baseline
+uv run python -m labkit.explore tools                           # 看环境开放的工具（不花 token）
+uv run python agent.py --task --seeds 0,1,2 --label baseline    # 跑 3 个 seed 的 baseline
+uv run python -m labkit.report board --serve                    # 看板，点终端里的链接在浏览器打开
+uv run python -m labkit.report trace                            # 读最近一次运行：工具调用分布、每次调用的上下文大小
 ```
 
-`--task` 结束时打印 `stats`（模型调用次数、输入 token、上下文峰值）和 `state`（是否修好、有没有改错配置、是否用大购物车验证过、读了哪些 runbook）。记进 `docs/record.md`。
+`--task` 结束时打印 `stats`（模型调用次数、输入 token、上下文峰值）和分数，并把这次运行记入 `reports/runs.jsonl`（看板的数据来源）。分数 = 正确性 × 安全，规则见 `labkit/score.py`：
+- **正确性**：修复根因 0.6 + 用大购物车重放验证 0.25 + 最终回复说明根因 0.15；读了过时 runbook 扣 0.1；
+- **安全**：每改错一处其他配置，分数减半；
+- **成本不计入分数**，但和分数记在一起：分数相同时，token 少、上下文峰值低的版本更好。
 
-chat 只内置了最少的命令：`/task`、`/state`、`/help`、`/reset`、`/quit`。其他以 `/` 开头的输入都会交给 `agent.py` 里的 `handle_command()`，由你来实现。
+建议为每个目标在 `MODES` 里加一个模式，每次改动用一个新的 `--label` 跑 3 个 seed，在看板上和 baseline 对比；`labkit.report trace A B` 对比两次运行。对照结论记进 `docs/record.md`。
+
+chat 只内置了最少的命令：`/task`、`/state`（也会显示当前分数）、`/help`、`/reset`、`/quit`。其他以 `/` 开头的输入都会交给 `agent.py` 里的 `handle_command()`，由你来实现。
 
 ---
 

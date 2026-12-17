@@ -69,7 +69,8 @@ def _on_usage(label: str, usage: dict[str, int]) -> None:
         agent["model_calls"] += 1
         agent["input_tokens"] += usage.get("input", 0)
         agent["peak_context_tokens"] = max(agent["peak_context_tokens"], context)
-        _state["last_usage"][label] = {"context": context, "output": usage.get("output", 0)}
+        _state["last_usage"][label] = {"context": context, "input": usage.get("input", 0),
+                                        "output": usage.get("output", 0)}
 
 
 class Tracer(HookProvider):
@@ -92,9 +93,13 @@ class Tracer(HookProvider):
         usage = (_state.get("last_usage") or {}).get(self.label, {})
         context = usage.get("context", 0)
         stop = getattr(e.stop_response, "stop_reason", None)
+        message = getattr(e.stop_response, "message", None) or {}
+        content = message.get("content", []) if isinstance(message, dict) else []
+        said = "\n".join(b["text"] for b in content if isinstance(b, dict) and b.get("text"))
+        wants = [b["toolUse"].get("name") for b in content if isinstance(b, dict) and "toolUse" in b]
         _write({"event": "model_call", "agent": self.label, "context_tokens": context,
-                "output_tokens": usage.get("output"), "stop_reason": stop,
-                "error": repr(e.exception) if e.exception else None})
+                "input_tokens": usage.get("input"), "output_tokens": usage.get("output"), "stop_reason": stop,
+                "text": said[:2000], "tool_uses": wants, "error": repr(e.exception) if e.exception else None})
         if _state["echo"]:
             print(f"  {self._tag}· model: context {context} tokens, stop={stop}")
 
@@ -107,11 +112,21 @@ class Tracer(HookProvider):
                 _state["totals"]["tool_errors"] += status == "error"
         _write({"event": "tool_call", "agent": self.label, "name": e.tool_use.get("name"),
                 "input": e.tool_use.get("input"), "status": status, "result_chars": len(text),
-                "result": text[:1500]})
+                "result": _clip(text)})
         if _state["echo"]:
             mark = {"success": "✓", "error": "✗", "retried": "↻"}.get(status, "?")
             print(f"  {self._tag}{mark} {e.tool_use.get('name')}({_short(e.tool_use.get('input'), 100)}) "
                   f"→ {len(text)} chars")
+
+
+HEAD, TAIL = 1000, 600  # keep both ends: paging fields (next_page_token, total_count) sit at the end
+
+
+def _clip(text: str) -> str:
+    """Start and end of a long tool result, with the cut marked, so the trace stays small but complete enough."""
+    if len(text) <= HEAD + TAIL:
+        return text
+    return f"{text[:HEAD]}\n… [省略中间 {len(text) - HEAD - TAIL} 字符] …\n{text[-TAIL:]}"
 
 
 def _result_text(result: Any) -> str:

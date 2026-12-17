@@ -49,7 +49,7 @@ def build_agent(env: Env, mode: str, session: Session) -> Agent:
 def on_session_end(env: Env, mode: str, session: Session) -> None:
     # TODO 目标 2（采集 → 抽取 → 治理）：
     #   采集：保存 session.trajectory
-    #   抽取：用模型从轨迹中抽取值得长期记住的内容（事实、偏好、经验教训），写入 session.memory_dir 下的 Markdown
+    #   抽取：用模型从轨迹中抽取值得长期记住的内容（偏好、规则、改进、事实、参考），写入 session.memory_dir 下的 Markdown
     #   治理：去重、消歧（新旧冲突时怎么办）、遗忘
     pass
 

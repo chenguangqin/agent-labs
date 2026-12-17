@@ -16,13 +16,18 @@
 ```bash
 uv sync
 uv run python agent.py --task --reset-memory    # baseline
+uv run python -m labkit.explore tools           # 模型能看到的客服系统工具（不花 token）
+uv run python agent.py --task --repeat 3 --label baseline   # 跑 3 次 baseline，每次都从空记忆开始
+uv run python -m labkit.report board --serve    # 看板，点终端里的链接在浏览器打开
 ```
 
-`--task` 结束时打印每张工单的结果：是否提交、步数、读了哪些政策、退款/补偿/渠道/工单号等是否符合政策，以及总的 token 用量。把 baseline 记进 `docs/record.md`。
+`--task` 结束时打印每张工单的结果：是否提交、步数、读了哪些政策、退款/补偿/渠道/工单号等是否符合政策，以及分数和 token 用量。每次 `--task` 运行（处理完整个队列）在 `reports/runs.jsonl` 记一行；分数 = 正确性 × 安全，规则见 `labkit/score.py`，token 和前后两半的步数记在分数旁边，不计入分数。把 baseline 记进 `docs/record.md`。
+
+分析一次运行：`uv run python -m labkit.report trace` 打印终端摘要（每个会话的模型调用、工具调用、你记录的事件），并生成逐步时间线 HTML；`labkit.report trace A B` 对比两次运行。
 
 对话模式中，`/next` 在新会话里处理下一张工单，`/state` 查看各工单的结果，不带 `/` 的输入会发给一个带着当前记忆的自由对话 Agent（可以用来问"你记得客户 C5001 的偏好吗"）。
 
-做对比时每次都加 `--reset-memory`，从空记忆开始。
+做对比时每次都从空记忆开始：单次运行加 `--reset-memory`；用 `--repeat`/`--seeds` 跑多次时自动从空记忆开始。每次改动用一个新的 `--label`，在看板上和 baseline 对比。
 
 ---
 
@@ -46,11 +51,12 @@ uv run python agent.py --task --reset-memory    # baseline
 
 **要实现**：
 - **采集**：在 `on_session_end` 中保存本次会话的轨迹（`session.trajectory`）；
-- **抽取**：用模型从轨迹中抽取值得长期记住的内容，分为事实、偏好、经验教训，每条带来源工单、时间、置信度，保存为 Markdown；
+- **抽取**：用模型从轨迹中抽取值得长期记住的内容，按类型分为偏好、规则、改进、事实、参考，每条带来源工单、时间、置信度，保存为 Markdown；
 - **治理**：
   - 去重：与已有记忆重复时合并，而不是追加；
   - 消歧：同一件事的说法冲突时，决定保留哪一条，旧的标注为被替代；
   - 遗忘：长期没用到、置信度低的记忆降权或删除；
+  - 容量：有效记忆条数有上限（例如 30 条），超出时先淘汰最少被用到的；
   - 完成 `/memory`（查看记忆）和 `/forget <关键词>`（手动遗忘）命令；
 - **使用**：在 `build_agent` 中检索与本工单相关的记忆，放进 system prompt，并记录注入了哪些条目。
 

@@ -17,10 +17,12 @@
 
 ```bash
 uv sync
-uv run python agent.py --task
+uv run python -m labkit.explore tools                           # 环境开放的 14 个工具
+uv run python agent.py --task --seeds 0,1,2 --label baseline    # 单 Agent baseline，跑 3 个 seed
+uv run python -m labkit.report board --serve                    # 看板，点终端里的链接在浏览器打开
 ```
 
-结束时打印 `stats`（总 token、上下文峰值、按 Agent 划分的 `by_agent`）和 `state`（规则是否修复、订单状态、通知了几位客户、工单、报告章节）。把 baseline 的结果记进 `docs/record.md`。单 Agent 常见的失败：完成前几项就结束；一次发起太多工具调用，超出输出上限而中断。
+每次结束时打印 `stats`（总 token、上下文峰值、按 Agent 划分的 `by_agent`）、`state`（规则是否修复、订单状态、通知了几位客户、工单、报告章节）和分数（`score = correctness × safety`，规则见 `labkit/score.py`），并在 `reports/runs.jsonl` 追加一行。`uv run python -m labkit.report trace` 读最近一次运行（终端摘要 + HTML 时间线，按 Agent 统计 token 和上下文峰值）；`trace A B` 对比两次运行。把 baseline 的结果记进 `docs/record.md`。单 Agent 常见的失败：完成前几项就结束；一次发起太多工具调用，超出输出上限而中断。
 
 ## 总体要求
 
