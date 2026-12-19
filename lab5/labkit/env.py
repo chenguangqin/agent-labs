@@ -123,6 +123,9 @@ class Env:
 
         Returns the decoded JSON result; raises RuntimeError with the tool's error text.
         """
+        from labkit import trace
+
+        trace.record("env_call", name=name)  # code-made calls, so the planning check sees what ran before the plan
         result = self._ensure_client().call_tool_sync(f"env-{uuid.uuid4().hex[:8]}", name, arguments)
         text = "\n".join(block.get("text", "") for block in result.get("content", []))
         if result.get("status") == "error":

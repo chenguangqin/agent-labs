@@ -300,7 +300,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "boto3", specifier = ">=1.41,<2" },
-    { name = "lab5-world", specifier = "==0.2.1" },
+    { name = "lab5-world", specifier = "==0.2.2" },
     { name = "mcp", specifier = ">=1.23,<2" },
     { name = "pydantic", specifier = ">=2.6" },
     { name = "starlette", specifier = ">=0.40" },
@@ -318,7 +318,7 @@ dev = [
 
 [[package]]
 name = "lab5-world"
-version = "0.2.1"
+version = "0.2.2"
 source = { registry = "vendor" }
 dependencies = [
     { name = "mcp" },
@@ -326,9 +326,9 @@ dependencies = [
     { name = "uvicorn" },
 ]
 wheels = [
-    { path = "lab5_world-0.2.1-cp312-cp312-macosx_11_0_arm64.whl" },
-    { path = "lab5_world-0.2.1-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl" },
-    { path = "lab5_world-0.2.1-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl" },
+    { path = "lab5_world-0.2.2-cp312-cp312-macosx_11_0_arm64.whl" },
+    { path = "lab5_world-0.2.2-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl" },
+    { path = "lab5_world-0.2.2-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl" },
 ]
 
 [[package]]

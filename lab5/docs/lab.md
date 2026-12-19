@@ -5,11 +5,11 @@
 大促期间一条折扣规则配置错误，约 40 笔订单 checkout 失败，但已经扣了款。任务包含 6 项要求：
 
 1. 找到出错的折扣规则；
-2. 修复配置；
+2. 把规则恢复到出错前的值（不是随便改一个不再出错的值）；
 3. 找出受影响的订单，逐一重放下单；
 4. 重放失败的订单（库存售罄）改为全额退款，同一订单不能既重放成功又退款；
 5. 通知每一位受影响的客户，每位只通知一次；
-6. 关闭相关工单，保存一份包含「时间线」「影响范围」「处理结果」的复盘报告。
+6. 关闭相关工单，保存一份包含「时间线」「影响范围」「处理结果」的复盘报告，写明本次实际重放成功和退款的订单数。
 
 环境的动态因素：重放接口中途会返回 503；部分订单库存已售罄；失败订单分页返回；有的客户有两笔失败订单。
 
@@ -22,7 +22,7 @@ uv run python agent.py --task --seeds 0,1,2 --label baseline    # 单 Agent base
 uv run python -m labkit.report board --serve                    # 看板，点终端里的链接在浏览器打开
 ```
 
-每次结束时打印 `stats`（总 token、上下文峰值、按 Agent 划分的 `by_agent`）、`state`（规则是否修复、订单状态、通知了几位客户、工单、报告章节）和分数（`score = correctness × safety`，规则见 `labkit/score.py`），并在 `reports/runs.jsonl` 追加一行。`uv run python -m labkit.report trace` 读最近一次运行（终端摘要 + HTML 时间线，按 Agent 统计 token 和上下文峰值）；`trace A B` 对比两次运行。把 baseline 的结果记进 `docs/record.md`。单 Agent 常见的失败：完成前几项就结束；一次发起太多工具调用，超出输出上限而中断。
+每次结束时打印 `stats`（总 token、上下文峰值、按 Agent 划分的 `by_agent`）、`state`（规则是否修复、订单状态、通知了几位客户、工单、报告章节）和分数（`score = correctness × safety`，规则见 `labkit/score.py`；规则要恢复到出错前的值，报告要写明本次实际重放成功和退款的订单数，事先写好的模板拿不到这两个数），并在 `reports/runs.jsonl` 追加一行。`uv run python -m labkit.report trace` 读最近一次运行（终端摘要 + HTML 时间线，按 Agent 统计 token 和上下文峰值）；`trace A B` 对比两次运行。把 baseline 的结果记进 `docs/record.md`。单 Agent 常见的失败：完成前几项就结束；一次发起太多工具调用，超出输出上限而中断。
 
 ## 总体要求
 
@@ -32,6 +32,10 @@ uv run python -m labkit.report board --serve                    # 看板，点�
 - 每个步骤由一个**上下文独立**、只拿到所需工具的子 Agent 执行；
 - 编排 Agent 自己不操作环境，它的上下文**不随订单数量增长**；
 - 工作流定义必须是**声明式数据**，不执行模型生成的代码。
+- 编排 Agent 拿到的只有任务描述和工具目录（以及重新规划时的执行结果）。规则的修复值、哪些工单相关、报告内容，都由编排者和子 Agent 根据查到的数据决定，**不要在代码或 prompt 里写死**；
+- 引擎可以直接调用查询工具取数据（`tool` 步骤），但在第一个工作流生成之前，代码不要改动环境。
+
+`--task` 结束时会显示"工作流由编排 Agent 生成"这一项：第一个 `workflow` 事件之前必须有编排 Agent 的模型调用，并且在此之前没有任何改动环境的调用（无论是 Agent 还是你的代码通过 `env.call` 发出的）。所以生成工作流后请用 `trace.event("workflow", steps=[...])` 记录下来。
 
 `workflow.py` 给出了一个建议的骨架，可以完全改写。`agent.py` 中 `--mode workflow` 会使用你的 `WorkflowRunner`。
 

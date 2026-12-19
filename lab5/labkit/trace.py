@@ -43,6 +43,11 @@ def totals() -> dict[str, Any]:
         return {**_state["totals"], "by_agent": {k: dict(v) for k, v in _state["by_agent"].items()}}
 
 
+def record(event_name: str, **fields: Any) -> None:
+    """Write an event to the trace without echoing it in chat (used by labkit for bookkeeping)."""
+    _write({"event": event_name, **fields})
+
+
 def event(name: str, **fields: Any) -> None:
     """Record a custom event (shown in chat as ◆ name)."""
     _write({"event": name, **fields})

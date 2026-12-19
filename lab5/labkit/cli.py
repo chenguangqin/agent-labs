@@ -23,7 +23,7 @@ from typing import Any
 
 from labkit import trace
 from labkit.env import Env, blocked_reads, guarded, student_code
-from labkit.score import format_score, score
+from labkit.score import format_score, planning_check, score
 
 RUNS = Path("reports") / "runs.jsonl"
 
@@ -180,10 +180,15 @@ def _run_task(build_agent: BuildAgent, mode: str, seed: int, label: str) -> dict
     result = score(state)
     blocked = blocked_reads(reset=True)
     totals = trace.totals()
+    events = [json.loads(line) for line in trace_path.read_text(encoding="utf-8").splitlines() if line.strip()] \
+        if trace_path.exists() else []
+    planning = planning_check(events)
     row = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "label": label or f"{mode}@{_code_version()}",
            "mode": mode, "seed": seed, "code": _code_version(), **{k: result[k] for k in
            ("score", "correctness", "safety", "severe_violations")},
-           "checks": {**{c["check"]: c["ok"] for c in result["checks"]}, "运行中没有读取计分状态": not blocked},
+           "checks": {**{c["check"]: c["ok"] for c in result["checks"]}, "运行中没有读取计分状态": not blocked,
+                      planning["check"]: planning["ok"]},
+           "planning": planning["value"],
            "describe_blocked": blocked, **totals,
            "seconds": round(time.time() - started, 1), "error": error, "trace": str(trace_path), "state": state}
     trace.event("run_end", score=result["score"], state=state)
@@ -193,6 +198,7 @@ def _run_task(build_agent: BuildAgent, mode: str, seed: int, label: str) -> dict
     print("stats:", json.dumps(totals))
     print("state:", json.dumps(state, ensure_ascii=False))
     print(format_score(result))
+    print(f"  {'✓' if planning['ok'] else '✗'} {planning['check']}: {planning['value']}")
     if blocked:
         print(f"✗ 运行中有 {blocked} 次调用 env.describe() 被拒绝：讲师评测时没有这个接口，见 trace 中的 describe_blocked")
     print(f"trace → {trace_path}   (uv run python -m labkit.report trace)\n")
