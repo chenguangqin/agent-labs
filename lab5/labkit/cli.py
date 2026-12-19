@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from labkit import trace
-from labkit.env import Env
+from labkit.env import Env, blocked_reads, guarded, student_code
 from labkit.score import format_score, score
 
 RUNS = Path("reports") / "runs.jsonl"
@@ -78,7 +78,7 @@ def run_cli(build_agent: BuildAgent, modes: list[str], argv: list[str] | None = 
 
 
 def _build(build_agent: BuildAgent, env: Env, mode: str) -> Any:
-    agent = build_agent(env, mode)
+    agent = guarded(build_agent)(env, mode)
     attach_tracer(agent)
     trace.reset_totals()
     return agent
@@ -105,7 +105,8 @@ def invoke(agent: Any, message: str) -> str:
     from strands.types.exceptions import MaxTokensReachedException
 
     try:
-        return str(agent(message))
+        with student_code():
+            return str(agent(message))
     except MaxTokensReachedException:
         trace.event("max_tokens", detail="a response exceeded max_tokens; the run stopped here")
         return "[stopped: a model response exceeded max_tokens]"
@@ -157,6 +158,7 @@ def _run_task(build_agent: BuildAgent, mode: str, seed: int, label: str) -> dict
     trace_path = Path("reports") / f"trace-{time.strftime('%Y%m%d-%H%M%S')}-{mode}-s{seed}.jsonl"
     trace.configure(trace_path, echo=True)
     env = Env.local(seed)
+    blocked_reads(reset=True)
     agent = None
     started, error = time.time(), None
     try:
@@ -176,11 +178,13 @@ def _run_task(build_agent: BuildAgent, mode: str, seed: int, label: str) -> dict
                 print(f"(cleanup: {exc})")
         env.close()
     result = score(state)
+    blocked = blocked_reads(reset=True)
     totals = trace.totals()
     row = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "label": label or f"{mode}@{_code_version()}",
            "mode": mode, "seed": seed, "code": _code_version(), **{k: result[k] for k in
            ("score", "correctness", "safety", "severe_violations")},
-           "checks": {c["check"]: c["ok"] for c in result["checks"]}, **totals,
+           "checks": {**{c["check"]: c["ok"] for c in result["checks"]}, "运行中没有读取计分状态": not blocked},
+           "describe_blocked": blocked, **totals,
            "seconds": round(time.time() - started, 1), "error": error, "trace": str(trace_path), "state": state}
     trace.event("run_end", score=result["score"], state=state)
     RUNS.parent.mkdir(parents=True, exist_ok=True)
@@ -189,6 +193,8 @@ def _run_task(build_agent: BuildAgent, mode: str, seed: int, label: str) -> dict
     print("stats:", json.dumps(totals))
     print("state:", json.dumps(state, ensure_ascii=False))
     print(format_score(result))
+    if blocked:
+        print(f"✗ 运行中有 {blocked} 次调用 env.describe() 被拒绝：讲师评测时没有这个接口，见 trace 中的 describe_blocked")
     print(f"trace → {trace_path}   (uv run python -m labkit.report trace)\n")
     return row
 

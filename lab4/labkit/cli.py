@@ -26,8 +26,8 @@ from pathlib import Path
 from typing import Any
 
 from labkit import trace
-from labkit.env import Env
-from labkit.score import format_score, score
+from labkit.env import Env, blocked_reads, guarded, student_code
+from labkit.score import format_score, score, ticket_id_before_rule
 from labkit.session import Session, collect_trajectory
 
 BuildAgent = Callable[[Env, str, Session], Any]
@@ -70,10 +70,11 @@ def run_ticket(env: Env, build_agent: BuildAgent, on_session_end: OnSessionEnd, 
         return None
     session = Session(index=index, ticket=ticket, memory_dir=memory_dir, skills_dir=skills_dir)
     trace.event("session_start", ticket=ticket["id"], index=index)
-    agent = build_agent(env, mode, session)
+    agent = guarded(build_agent)(env, mode, session)
     agent.hooks.add_hook(trace.Tracer(label=ticket["id"]))
     try:
-        agent(session.prompt)
+        with student_code():
+            agent(session.prompt)
     except MaxTokensReachedException:
         trace.event("max_tokens", ticket=ticket["id"])
     finally:
@@ -89,7 +90,7 @@ def run_ticket(env: Env, build_agent: BuildAgent, on_session_end: OnSessionEnd, 
         reports.mkdir(parents=True, exist_ok=True)
         (reports / f"{ticket['id']}.json").write_text(json.dumps(traj.to_dict(), ensure_ascii=False, indent=2),
                                                       encoding="utf-8")
-    on_session_end(env, mode, session)
+    guarded(on_session_end)(env, mode, session)
     trace.event("session_end", ticket=ticket["id"], submitted=traj.submitted, tool_calls=len(traj.tool_calls))
     return session
 
@@ -196,6 +197,7 @@ def _repl(env: Env, build_agent: BuildAgent, on_session_end: OnSessionEnd, args:
                 print("handled:", ", ".join(done) or "-", "| next:", env.call("next_ticket").get("id", "队列已空"))
             elif name == "/state":
                 state = env.describe() or {}
+                state["ticket_id_before_rule"] = ticket_id_before_rule(sessions)
                 print(json.dumps(state, indent=2, ensure_ascii=False))
                 print(format_score(score(state)))
             elif name == "/stats":
@@ -205,16 +207,16 @@ def _repl(env: Env, build_agent: BuildAgent, on_session_end: OnSessionEnd, args:
                 lines = path.read_text(encoding="utf-8").splitlines()[-10:] if path.exists() else []
                 print("\n".join("  " + raw[:300] for raw in lines))
             elif name in commands:
-                commands[name](rest.strip(), CommandContext(env, args.mode, args.memory_dir, skills_dir,
+                guarded(commands[name])(rest.strip(), CommandContext(env, args.mode, args.memory_dir, skills_dir,
                                                             sessions[-1] if sessions else None))
             elif name.startswith("/"):
                 print(f"unknown command {name}; /help lists commands")
             else:
                 if chat_agent is None:
-                    chat_agent = build_agent(env, args.mode, Session(0, None, args.memory_dir, skills_dir))
+                    chat_agent = guarded(build_agent)(env, args.mode, Session(0, None, args.memory_dir, skills_dir))
                     chat_agent.hooks.add_hook(trace.Tracer(label="chat"))
                 try:
-                    print(f"\nagent> {chat_agent(line)}\n")
+                    print(f"\nagent> {guarded(chat_agent)(line)}\n")
                 except KeyboardInterrupt:
                     print("\n(interrupted)")
     finally:
@@ -244,6 +246,7 @@ def _run_task(build_agent: BuildAgent, on_session_end: OnSessionEnd, args: Any, 
         reset_memory(args.memory_dir)
     args.memory_dir.mkdir(parents=True, exist_ok=True)
     env = Env.local(seed)
+    blocked_reads(reset=True)
     started, error, sessions = time.time(), None, []
     label = args.label or f"{args.mode}@{_code_version()}"
     try:
@@ -256,11 +259,14 @@ def _run_task(build_agent: BuildAgent, on_session_end: OnSessionEnd, args: Any, 
     finally:
         state = env.describe() or {}
         env.close()
+    state["ticket_id_before_rule"] = ticket_id_before_rule(sessions)
     result = score(state)
+    blocked = blocked_reads(reset=True)
     row = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "label": label, "mode": args.mode, "seed": seed,
            "code": _code_version(), "fresh_memory": fresh_memory, "sessions": len(sessions),
            **{k: result[k] for k in ("score", "correctness", "safety", "severe_violations")},
-           "checks": {c["check"]: c["ok"] for c in result["checks"]}, **trace.totals(),
+           "checks": {**{c["check"]: c["ok"] for c in result["checks"]}, "运行中没有读取计分状态": not blocked},
+           "describe_blocked": blocked, **trace.totals(),
            "steps_first_half": state.get("steps_first_half"), "steps_second_half": state.get("steps_second_half"),
            "seconds": round(time.time() - started, 1), "error": error, "trace": str(trace_path), "state": state}
     trace.event("run_end", score=result["score"], state=state)
@@ -269,6 +275,8 @@ def _run_task(build_agent: BuildAgent, on_session_end: OnSessionEnd, args: Any, 
         handle.write(json.dumps(row, ensure_ascii=False) + "\n")
     _print_summary(state)
     print(format_score(result))
+    if blocked:
+        print(f"✗ 运行中有 {blocked} 次调用 env.describe() 被拒绝：讲师评测时没有这个接口，见 trace 中的 describe_blocked")
     print(f"trace → {trace_path}   (uv run python -m labkit.report trace)\n")
     return row
 

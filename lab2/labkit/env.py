@@ -15,7 +15,59 @@ import sys
 import urllib.request
 import uuid
 from pathlib import Path
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
+
+# ---- describe guard ------------------------------------------------------------------------
+# The final state (what the score is computed from) is read over a separate /state route. Its address
+# and token are kept here, not on the Env your code receives, and reads are refused while your code
+# is running: in the Arena there is no /state at all, so code that relies on it would silently fail.
+_STATE_ACCESS: dict[int, tuple[str, dict[str, str]]] = {}
+_GUARD = {"depth": 0, "blocked": 0}
+BLOCKED_MESSAGE = ("env.describe() 只能在运行结束后由 labkit 调用（计分、/state）。运行中不能读取计分状态："
+                   "讲师评测时没有这个接口。请用 env.call(...) 查询环境，自己记录做过的操作。")
+
+
+@contextmanager
+def student_code() -> Iterator[None]:
+    """labkit wraps every call into agent.py (build_agent, the agent run, on_session_end) in this."""
+    _GUARD["depth"] += 1
+    try:
+        yield
+    finally:
+        _GUARD["depth"] -= 1
+
+
+def guarded(fn: Any) -> Any:
+    """``fn`` (a function from agent.py) run under ``student_code()``; None stays None."""
+    if fn is None:
+        return None
+
+    def run(*args: Any, **kwargs: Any) -> Any:
+        with student_code():
+            return fn(*args, **kwargs)
+
+    return run
+
+
+def blocked_reads(reset: bool = False) -> int:
+    """How many describe() calls were refused since the last reset."""
+    count = _GUARD["blocked"]
+    if reset:
+        _GUARD["blocked"] = 0
+    return count
+
+
+def _state_access(env: "Env") -> tuple[str, dict[str, str]]:
+    if _GUARD["depth"] > 0:
+        _GUARD["blocked"] += 1
+        from labkit import trace
+
+        trace.event("describe_blocked", message=BLOCKED_MESSAGE)
+        raise RuntimeError(BLOCKED_MESSAGE)
+    return _STATE_ACCESS.get(id(env), ("", {}))
+
 
 
 class Env:
@@ -25,8 +77,7 @@ class Env:
         self.headers = headers
         self.instruction = instruction
         self._process = process
-        self._state_url = state_url
-        self._state_headers = state_headers or headers
+        _STATE_ACCESS[id(self)] = (state_url, state_headers or headers)  # not an attribute: see the guard above
         self._client: Any = None
 
     # ---- construction ------------------------------------------------------------
@@ -84,13 +135,15 @@ class Env:
     # ---- lab-only helpers --------------------------------------------------------------
     def describe(self) -> dict[str, Any] | None:
         """Final state of the local store: what was refunded and notified (not available in the Arena)."""
-        if not self._state_url:
+        state_url, state_headers = _state_access(self)
+        if not state_url:
             return None
-        request = urllib.request.Request(self._state_url, headers=dict(self._state_headers))
+        request = urllib.request.Request(state_url, headers=dict(state_headers))
         with urllib.request.urlopen(request, timeout=10) as response:  # loopback only
             return json.loads(response.read())
 
     def close(self) -> None:
+        _STATE_ACCESS.pop(id(self), None)
         if self._client is not None:
             self._client.stop(None, None, None)
             self._client = None

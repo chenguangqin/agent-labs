@@ -32,6 +32,7 @@ def reset_totals() -> None:
     _state["totals"] = {"model_calls": 0, "input_tokens": 0, "output_tokens": 0, "cache_read_tokens": 0,
                         "peak_context_tokens": 0, "tool_calls": 0, "tool_errors": 0}
     _state["last_usage"] = {}
+    _state["last_usage_by"] = {}
 
 
 def totals() -> dict[str, int]:
@@ -45,11 +46,17 @@ def event(name: str, **fields: Any) -> None:
         print(f"  ◆ {name}: {_short(fields, 200)}")
 
 
-def tap(model: Any) -> UsageTap:
-    return UsageTap(model, _on_usage)
+def last_usage(label: str = "main") -> dict[str, int]:
+    """Token usage of the most recent model call made by the model built with this label
+    (``build_model(label=...)``): input, output, cache_read, cache_write."""
+    return dict((_state.get("last_usage_by") or {}).get(label) or {})
 
 
-def _on_usage(usage: dict[str, int]) -> None:
+def tap(model: Any, label: str = "main") -> UsageTap:
+    return UsageTap(model, lambda usage: _on_usage(usage, label))
+
+
+def _on_usage(usage: dict[str, int], label: str = "main") -> None:
     t = _state["totals"]
     t["model_calls"] += 1
     t["input_tokens"] += usage.get("input", 0)
@@ -58,6 +65,7 @@ def _on_usage(usage: dict[str, int]) -> None:
     context = usage.get("input", 0) + usage.get("cache_read", 0) + usage.get("cache_write", 0)
     t["peak_context_tokens"] = max(t["peak_context_tokens"], context)
     _state["last_usage"] = usage
+    _state.setdefault("last_usage_by", {})[label] = usage
 
 
 class Tracer(HookProvider):
